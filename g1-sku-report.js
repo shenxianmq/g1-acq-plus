@@ -8,10 +8,16 @@
 
 (function () {
   var ROOT = "https://one.google.com/g1-sku-report";
-  var VERSION = "v8.0.0";
-  var COLLECTOR_VERSION = "g1-acq-v8.0";
+  var VERSION = "v8.1.0";
+  var COLLECTOR_VERSION = "g1-acq-v8.1";
   var DEFAULT_TARGET = "g1.2tb.ai.18months_eft";
   var TARGET_OVERRIDE_KEY = "g1.target.override.v1";
+  var TIER_KEY = "g1.tier.20x.v1";
+  var TIER_LABELS = { auto: "自动判定", "20x": "强制 20x (30TB)", "5x": "强制 5x (20TB)" };
+  var PRESET_FIVE = "g1.20tb.1month_eft.acq";
+  var FIVE_BACKUP = "g1.20tb.3months_ip_90p.acq";
+  var PRESET_TWENTY_X = "g1.ai.ultra.1month_eft.acq";
+  var TWENTY_X_BACKUP = "g1.ai.ultra.3months_ip_90p.acq";
   var LEGACY_TARGET = "g1.2tb.ai.annual";
   var SCAN_KEY = "g1.sku.scan.v1";
   var TEST_KEY = "g1.pro.annual.test.v1";
@@ -64,6 +70,18 @@
     }
   }
 
+  var tierMatch = /(?:\?|&)set_tier=(auto|20x|5x)(?:&|$)/.exec(url);
+  if (tierMatch && storageAvailable) {
+    var tierValue = tierMatch[1] === "20x" ? "1" : tierMatch[1] === "5x" ? "0" : "";
+    try {
+      var tierOk = $persistentStore.write(tierValue, TIER_KEY);
+      clearMessage = tierOk ? ("✅ 已将 5x / 20x 档位策略切换为：" + TIER_LABELS[tierMatch[1]] +
+        "（请返回 Google App 重新进入 Ultra 方案页触发改写）") : "档位切换写入失败。";
+    } catch (e) {
+      clearMessage = "本地存储接口暂未就绪。";
+    }
+  }
+
   if (/(?:\?|&)clear=1(?:&|$)/.test(url)) {
     try {
       var scanCleared = $persistentStore.write("{}", SCAN_KEY);
@@ -81,6 +99,15 @@
       if (/^g1\.[A-Za-z0-9._-]{2,120}$/.test(custom)) {
         CONFIGURED_TARGET = custom;
       }
+    } catch (e) {}
+  }
+
+  var TIER_MODE = "auto";
+  if (storageAvailable) {
+    try {
+      var storedTier = ($persistentStore.read(TIER_KEY) || "").trim();
+      if (storedTier === "1") TIER_MODE = "20x";
+      else if (storedTier === "0") TIER_MODE = "5x";
     } catch (e) {}
   }
 
@@ -107,7 +134,7 @@
     if (!Array.isArray(value)) return [];
     return value.slice(0, 300).filter(function (row) {
       return row && typeof row.id === "string" &&
-        /^(?:g1\.|com\.google\.one\.)[A-Za-z0-9._-]{1,160}$/.test(row.id);
+        /^(?:g1\.|com\.google\.(?:one|GoogleMobile)\.)[A-Za-z0-9._-]{1,160}$/.test(row.id);
     }).map(function (row) {
       var out = { id: row.id, count: count(row.count) };
       if (withTime) {
@@ -176,6 +203,7 @@
     schemaVersion: 1,
     reportVersion: VERSION,
     configuredTarget: CONFIGURED_TARGET,
+    tierMode: TIER_MODE,
     storageAvailable: storageAvailable,
     scan: {
       version: text(scanRaw.version, 32),
@@ -192,6 +220,8 @@
       version: text(testRaw.version, 32),
       updatedAt: text(testRaw.updatedAt, 32),
       sourcePrefix: "g1.ios.2tb.",
+      plan: text(testRaw.plan, 8),
+      tierOverride: text(testRaw.tierOverride, 8),
       target: recordedTarget,
       targetOrigin: targetOrigin,
       status: text(testRaw.status, 32),
@@ -254,6 +284,14 @@
       }).join("") + "</tbody></table></div>";
   }
 
+  function tierLinks() {
+    return ["auto", "20x", "5x"].map(function (mode) {
+      return mode === TIER_MODE ?
+        "<span class=badge>" + escape(TIER_LABELS[mode]) + "</span>" :
+        "<a href=\"" + ROOT + "?set_tier=" + mode + "\">" + escape(TIER_LABELS[mode]) + "</a>";
+    }).join("");
+  }
+
   var latestScan = report.scan.recentResponses.length ?
     report.scan.recentResponses[report.scan.recentResponses.length - 1] : null;
   var scanVersionStatus = report.scan.version === COLLECTOR_VERSION ?
@@ -276,10 +314,16 @@
     clearMessage ? "<p style=\"background:#fff8db;padding:12px;border-radius:8px;border:1px solid #e6d087\">" + escape(clearMessage) + "</p>" : "",
     "<section><h2>一键切换 2TB / Pro 5TB 隐藏目标 SKU</h2>",
     "<p>当前生效的 <code>g1.ios.2tb.*</code> 改写目标：<code><strong>" + escape(CONFIGURED_TARGET) + "</strong></code></p>",
-    "<p class=note>点击下方任意行的「一键切换」即可在手机本地切换目标 SKU，无需修改脚本；切换后重新进入 Google App → Google One 管理页即可触发新 SKU 改写。Ultra 20TB / 30TB 自动保持 <code>g1.20tb.1month_eft.acq</code> / <code>g1.ai.ultra.1month_eft.acq</code>（自动回退 90p 1折）。</p>",
+    "<p class=note>点击下方任意行的「一键切换」即可在手机本地切换目标 SKU，无需修改脚本；切换后重新进入 Google App → Google One 管理页即可触发新 SKU 改写。Ultra 20TB / 30TB 自动保持 <code>g1.20tb.1month_eft.acq</code> / <code>g1.ai.ultra.1month_eft.acq</code>（自动回退 90p 1折）。Ultra 30TB 的 Android 商品号 <code>com.google.one.30tb.*</code> 与旧版 <code>com.google.GoogleMobile.30tb.*</code> 走同一条 Ultra 30TB 改写链。</p>",
     presetTable(), "</section>",
+    "<section><h2>Ultra 5x (20TB) / 20x (30TB) 档位</h2>",
+    "<p>当前档位策略：<code><strong>" + escape(TIER_LABELS[TIER_MODE]) + "</strong></code></p>",
+    "<p class=note>20x 没有独立入口：必须先点 5x 订阅，Google 才会下发 30TB 商品号。因此共用的 <code>g1.ios.20tb.m.v2</code> 按同一次响应里的商品号判档——出现 <code>com.google.one.30tb.*</code> / <code>com.google.GoogleMobile.30tb.*</code> 且没有 20TB 的 Android 商品号时按 20x 改写，其余情况按 5x。需要固定档位时用下面的开关。</p>",
+    "<p>5x 源商品号：<code>g1.ios.20tb.m.v2</code> + <code>com.google.one.20tb.m</code> → <code>" + escape(PRESET_FIVE) + "</code>（回退 <code>" + escape(FIVE_BACKUP) + "</code>）</p>",
+    "<p>20x 源商品号：<code>g1.ios.20tb.m.v2</code> + <code>com.google.one.30tb.m</code> → <code>" + escape(PRESET_TWENTY_X) + "</code>（回退 <code>" + escape(TWENTY_X_BACKUP) + "</code>）</p>",
+    "<nav class=actions aria-label=档位切换>" + tierLinks() + "</nav></section>",
     "<section><h2>最近一次三档映射</h2>",
-    "<p>版本：" + escape(report.test.version || "暂无") + "<br>状态：" + escape(status) + "；总替换次数：" + report.test.hitCount + "；其中 2TB/Pro：" + report.test.annualHitCount + "</p>",
+    "<p>版本：" + escape(report.test.version || "暂无") + "<br>状态：" + escape(status) + "；总替换次数：" + report.test.hitCount + "；其中 2TB/Pro：" + report.test.annualHitCount + "；该次档位：" + escape(report.test.plan || "未记录") + "</p>",
     "<p>2TB 源前缀：<code>g1.ios.2tb.</code><br>该次记录的 2TB 目标：<code>" + escape(report.test.target || "暂无记录") + "</code><br>执行时间（UTC）：" + escape(report.test.updatedAt || "暂无") + "</p>",
     table(report.test.matchedFrom, false), "</section>",
     "<section><h2>采集运行记录</h2>",

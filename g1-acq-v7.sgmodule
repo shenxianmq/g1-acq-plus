@@ -1,5 +1,5 @@
 #!name=G1 ACQ Plus (Pro 18M/15M/12M Free & Ultra 1M Free)
-#!desc=v8.0.0：新增 Pro 5TB 18个月/15个月/12个月 $0 免费试用 (g1.2tb.ai.18months_eft 等)、AI Plus 2TB/400GB 12个月免费试用，支持在 Safari 本地控制台 (https://one.google.com/g1-sku-report) 一键切换目标 SKU；同时支持 Ultra 20TB/30TB 1个月免费试用及3个月1折(90p)自动回退。基于 crhywun/g1-acq 扩展。
+#!desc=v8.1.0：Android / Play Billing Ultra 商品号接入并按 5x/20x 档位改写 —— 5x 组 g1.ios.20tb.m.v2 + com.google.one.20tb.m → g1.20tb.1month_eft.acq，20x 组（共用同一 iOS 入口）g1.ios.20tb.m.v2 + com.google.one.30tb.m → g1.ai.ultra.1month_eft.acq，均自动回退 3 个月 90p；旧命名空间 com.google.GoogleMobile.20tb/30tb.* 同族覆盖，报告页 https://one.google.com/g1-sku-report 可一键切换 2TB/Pro 目标 SKU 与 5x/20x 档位；沿用 Pro 5TB 18/15/12 个月 $0 免费试用与 Ultra 1 个月免费试用回退方案。基于 crhywun/g1-acq 扩展。
 #!system=ios
 
 [Rule]

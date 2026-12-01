@@ -43,14 +43,14 @@ https://cdn.jsdelivr.net/gh/crhywun/g1-acq@v7.6.0/g1-acq-v7.sgmodule
 
 保持同一个 **G1 ACQ** 开启即可。每次处理 `one.google.com/` 的文字响应时，主脚本先采集原始正文，再检查该响应是否需要三档改写，记录的候选编号不会被本次后续改写替换；匹配的非文本响应只计入非文本诊断。
 
-1. 保持小火箭连接，在同一手机 Safari 地址栏粘贴完整[本地报告地址](https://one.google.com/g1-sku-report)，核对 **本机脚本已接管** 与报告版本 **v7.6.0**；先记录实际 `scan.version`、`scannedResponses`、`matchedResponses`、`nonTextResponses` 和最新响应时间。
+1. 保持小火箭连接，在同一手机 Safari 地址栏粘贴完整[本地报告地址](https://one.google.com/g1-sku-report)，核对 **本机脚本已接管** 与报告版本 **v8.1.0**；先记录实际 `scan.version`、`scannedResponses`、`matchedResponses`、`nonTextResponses` 和最新响应时间。
 2. 打开 **Google App（彩色 G 图标）→ Google One 管理**，重新进入页面实际提供的 **2TB / Pro** 方案；核对 Ultra 1个月免费试用映射时，再浏览实际提供的 **20TB / 30TB** 方案。
 3. 页面提供月付、年付切换时，逐个浏览并等待加载完成。只有新收到的匹配响应才产生采集活动，无需完成购买；账号、地区、App 版本决定实际显示的方案与控件，页面缓存也会影响是否发出新请求。
 4. 返回 Safari 刷新报告，对比计数和最新响应，查看本次新增数与状态。计数增长且 `known-skus` 表示重复数据；清单没有新增不等于采集停止。计数与最新响应时间均未变，只能确认本轮未保存新的采集记录；存储写入失败也会保留旧计数，按第 7 节核对 `saved=no` / `SKU collection unavailable` 日志、缓存、匹配范围与模块配置。
 5. 查看“浏览页面时采集到的候选 SKU”，记录完整编号、次数、最近发现时间。寻找实际出现的 `g1.ios.2tb.` 前缀完整编号；20TB / 30TB 对照第 4 节的两个完整源 ID，不自行补全或猜测后缀。
 6. 点报告操作区的 **导出 JSON** 按钮保存结果，也可直接打开 [JSON 导出地址](https://one.google.com/g1-sku-report?format=json)。
 
-被动采集覆盖 `https://one.google.com/` 下的文字响应，跳过 `/g1-sku-report`、末尾带 `/` 的同一路径及其 query。它识别 `g1.*` 与 `com.google.one.*` 字符串，按 ID 去重累计出现次数；同一 ID 在一个响应中重复出现，或在后续响应中再次出现，都会增加次数，次数不是购买次数。
+被动采集覆盖 `https://one.google.com/` 下的文字响应，跳过 `/g1-sku-report`、末尾带 `/` 的同一路径及其 query。它识别 `g1.*`、`com.google.one.*` 与 `com.google.GoogleMobile.*` 字符串，按 ID 去重累计出现次数；同一 ID 在一个响应中重复出现，或在后续响应中再次出现，都会增加次数，次数不是购买次数。
 
 最多保留 **300 个不同 ID**。达到上限后继续更新已保存 ID 的次数和时间；超出上限的新 ID 不再加入列表，`omittedCount` 记录本次因容量丢弃的不同 ID 数。`addedCount>0` 时优先标为 `new-skus`，即使同时存在容量丢弃；只有 `addedCount=0` 且 `omittedCount>0` 时才标为 `limit-reached`。保留旧清单即可比较新增与重复；只有明确要重置历史记录时，才在导出后手动执行第 5 节的两键清理，日常诊断无需清空。
 
@@ -74,6 +74,8 @@ https://cdn.jsdelivr.net/gh/crhywun/g1-acq@v7.6.0/g1-acq-v7.sgmodule
 | `g1.ios.2tb.` 前缀的完整 SKU | `g1.2tb.ai.12months_ip_90p`（用户指定候选） | 无 |
 | `g1.ios.20tb.m.v2` | `g1.20tb.1month_eft.acq`（Ultra 1个月免费试用） | `g1.20tb.3months_ip_90p.acq`（三个月 90p 优惠） |
 | `g1.ios.30tb.ai.pro.m` | `g1.ai.ultra.1month_eft.acq`（Ultra 1个月免费试用） | `g1.ai.ultra.3months_ip_90p.acq`（三个月 90p 优惠） |
+| `com.google.one.20tb.` / `com.google.GoogleMobile.20tb.` 前缀 | `g1.20tb.1month_eft.acq`（Ultra 1个月免费试用） | `g1.20tb.3months_ip_90p.acq`（三个月 90p 优惠） |
+| `com.google.one.30tb.` / `com.google.GoogleMobile.30tb.` 前缀 | `g1.ai.ultra.1month_eft.acq`（Ultra 1个月免费试用） | `g1.ai.ultra.3months_ip_90p.acq`（三个月 90p 优惠） |
 
 2TB 匹配到的完整源 ID 固定替换为候选 `g1.2tb.ai.12months_ip_90p`，没有备用目标，也不要求目标预先出现在正文中。20TB / 30TB 必须命中表中的完整源 ID，各档独立按原始响应正文决定目标：
 
@@ -81,11 +83,13 @@ https://cdn.jsdelivr.net/gh/crhywun/g1-acq@v7.6.0/g1-acq-v7.sgmodule
 - 该档 `1month_eft` 默认目标未出现、对应 90p 备用目标出现时，使用该档的 90p，记录 `fallback=true`。
 - 该档默认目标与对应 90p 备用均未出现时，仍按 `1month_eft` 默认目标替换，记录 `fallback=false`。
 
+**5x / 20x 共用入口**：20x（30TB）没有独立入口，必须先点 5x（20TB）订阅，Google 才会在响应里下发 30TB 商品号。因此 iOS 的 `g1.ios.20tb.m.v2` 在两种档位里都会出现，脚本按同一次响应判档：出现 `com.google.one.30tb.*` / `com.google.GoogleMobile.30tb.*` 且没有 20TB 的 Android 商品号时按 **20x** 处理（该入口改写到 `g1.ai.ultra.1month_eft.acq`），其余情况按 **5x** 处理；两组商品号同时出现时保守按 5x。需要固定档位时在报告页点 **强制 20x** / **强制 5x**，或在地址上使用 `?set_tier=20x`、`?set_tier=5x`、`?set_tier=auto`；强制 20x 会把整组 5x 商品号（含 `com.google.one.20tb.*`）一并抬到 30TB 链。
+
 20TB 的回退判断只使用 20TB 的目标，30TB 的回退判断只使用 30TB 的目标。75p 不再是本版回退目标；仅旧版本历史记录保留 `g1.20tb.3months_ip_75p.acq` 或 `g1.ai.ultra.3months_ip_75p.acq` 作为实际备用目标。这是响应正文中的目标字符串判断，不是向 App Store 查询商品目录。其它编号保持原样；三档都未命中时原样返回响应。两个 `1month_eft` 默认目标提供 Ultra 1个月免费试用入口；三个月 90p 是各档的备用优惠，报告与实机记录须按本次实际 `to` 区分试用和备用优惠。
 
 | 报告字段 | 含义 |
 |---|---|
-| `reportVersion` | 当前报告脚本版本 `v7.6.0`，与保存的执行记录版本分别显示 |
+| `reportVersion` | 当前报告脚本版本 `v8.1.0`，与保存的执行记录版本分别显示 |
 | `configuredTarget` | 当前配置的 2TB 候选 `g1.2tb.ai.12months_ip_90p` |
 | `test.version` | 生成该执行记录的脚本版本；当前主脚本为 `g1-acq-v7.6`，保留的旧记录仍显示原版本 |
 | `test.matchedFrom` | 本次响应实际命中的完整源 ID，逐行格式为 `{id, to, count, fallback}`；`to` 是该源本次实际目标，`count` 是该源的改写次数；`fallback=true` 表示使用该次执行对应版本的备用档，本版为对应 90p，旧版本历史记录可为 75p，报告按实际 `to` 区分显示 |

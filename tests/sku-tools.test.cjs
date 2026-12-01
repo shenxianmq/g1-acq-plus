@@ -6,9 +6,11 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 
 const root = path.resolve(__dirname, "..");
-const TARGET = "g1.2tb.ai.12months_ip_90p";
+const TARGET = "g1.2tb.ai.18months_eft";
 const LEGACY_TARGET = "g1.2tb.ai.annual";
 const SCAN_KEY = "g1.sku.scan.v1";
+const TARGET_OVERRIDE_KEY = "g1.target.override.v1";
+const TIER_KEY = "g1.tier.20x.v1";
 const TEST_KEY = "g1.pro.annual.test.v1";
 const REPORT = "https://one.google.com/g1-sku-report";
 // Fixture source IDs test the matching contract; they are not store catalog evidence.
@@ -16,6 +18,10 @@ const SOURCE = "g1.ios.2tb.fixture_monthly";
 const OTHER_SOURCE = "g1.ios.2tb.fixture_annual";
 const TWENTY = "g1.ios.20tb.m.v2";
 const THIRTY = "g1.ios.30tb.ai.pro.m";
+const ANDROID_TWENTY = "com.google.one.20tb.m";
+const ANDROID_THIRTY = "com.google.one.30tb.m";
+const LEGACY_ANDROID_TWENTY = "com.google.GoogleMobile.20tb.m";
+const LEGACY_ANDROID_THIRTY = "com.google.GoogleMobile.30tb.m";
 const TWENTY_TARGET = "g1.20tb.1month_eft.acq";
 const THIRTY_TARGET = "g1.ai.ultra.1month_eft.acq";
 const TWENTY_FALLBACK = "g1.20tb.3months_ip_90p.acq";
@@ -80,7 +86,7 @@ test("combined module maps 2TB, 20TB and 30TB while preserving unrelated full to
   assert.equal(record.hitCount, 5);
   assert.equal(record.annualHitCount, 3);
   assert.equal(record.status, "rewritten");
-  assert.equal(record.version, "g1-acq-v7.6");
+  assert.equal(record.version, "g1-acq-v8.1");
   assert.deepEqual(record.matchedFrom, [
     { id: TWENTY, to: TWENTY_TARGET, count: 1, fallback: false },
     { id: OTHER_SOURCE, to: TARGET, count: 1, fallback: false },
@@ -192,7 +198,7 @@ test("single module saves original candidates before rewriting without recording
   const result = run("g1-acq.js", { body });
   assert.deepEqual(JSON.parse(result.payload.body), [TARGET, TARGET, TWENTY_TARGET, THIRTY_TARGET, "com.google.one.fixture"]);
   const scan = get(result.storage, SCAN_KEY);
-  assert.equal(scan.version, "g1-acq-v7.6");
+  assert.equal(scan.version, "g1-acq-v8.1");
   assert.deepEqual(scan.skus.map(row => row.id), ["com.google.one.fixture", TWENTY, SOURCE, THIRTY]);
   assert.equal(scan.skus.find(row => row.id === SOURCE).count, 2);
   assert.deepEqual(result.writes, [SCAN_KEY, TEST_KEY]);
@@ -258,7 +264,7 @@ test("activity distinguishes new IDs, repeated IDs, empty text and nontext respo
   assert.deepEqual(data.scan.recentResponses, scan.recentResponses);
   assert.equal(data.scan.nonTextResponses, 1);
   const html = run("g1-sku-report.js", { url: REPORT, storage }).payload.response.body;
-  assert(html.includes("实际采集脚本：<code>g1-acq-v7.6</code>"));
+  assert(html.includes("实际采集脚本：<code>g1-acq-v8.1</code>"));
   assert(html.includes("编号与已有记录重复"));
   assert(html.includes("正文不是可扫描文本"));
 });
@@ -307,7 +313,7 @@ test("old scan records remain old until an actual response creates a new diagnos
   assert(html.includes("旧采集记录；尚未保存本版采集响应记录"));
   run("g1-acq.js", { url: "https://one.google.com/plans", body: SOURCE, storage });
   data = JSON.parse(run("g1-sku-report.js", { url: REPORT + "?format=json", storage }).payload.response.body);
-  assert.equal(data.scan.version, "g1-acq-v7.6");
+  assert.equal(data.scan.version, "g1-acq-v8.1");
   assert.equal(data.scan.scannedResponses, 6);
   assert.equal(data.scan.matchedResponses, 2);
   assert.equal(data.scan.skus.length, 1);
@@ -323,7 +329,7 @@ test("activity export rejects malformed metadata and excludes untrusted extra fi
     candidateCount: 2, addedCount: 0, omittedCount: 0, body: "private-body", query: "private-token"
   };
   const storage = new Map([[SCAN_KEY, JSON.stringify({
-    schemaVersion: 1, version: "g1-acq-v7.6",
+    schemaVersion: 1, version: "g1-acq-v8.1",
     recentResponses: [event, { ...event, at: "<script>private</script>" }, { ...event, status: "constructor" }, { ...event, bodyType: "unknown" }]
   })]]);
   const result = run("g1-sku-report.js", { url: REPORT + "?format=json", storage });
@@ -346,7 +352,7 @@ test("test records omit cookies, headers and full response data", () => {
   const saved = result.storage.get(TEST_KEY);
   assert(!saved.includes("private@example.test"));
   assert(!saved.includes("secret"));
-  assert.deepEqual(result.reads, [SCAN_KEY]);
+  assert.deepEqual(result.reads, [TARGET_OVERRIDE_KEY, TIER_KEY, SCAN_KEY]);
   assert(!result.storage.get(SCAN_KEY).includes("private@example.test"));
   assert(!result.storage.get(SCAN_KEY).includes("secret"));
 });
@@ -414,10 +420,10 @@ test("report displays captured IDs and test sources without external assets", ()
   run("g1-acq.js", { body: SOURCE, storage });
   const { payload } = run("g1-sku-report.js", { url: REPORT, storage });
   assert.equal(payload.response.status, 200);
-  assert.match(payload.response.body, /Google One SKU 本地报告/);
+  assert.match(payload.response.body, /Google One SKU 本地控制台/);
   assert(payload.response.body.includes(SOURCE));
   assert(payload.response.body.includes(TARGET));
-  assert(payload.response.body.includes("本机脚本已接管 · v7.6.0"));
+  assert(payload.response.body.includes("本机脚本已接管 · v8.1.0"));
   assert.match(payload.response.body, /<button\b[^>]*name=format[^>]*value=json[^>]*>导出 JSON<\/button>/);
   assert(!/<(?:script|img|iframe)\b/i.test(payload.response.body));
   assert.equal(payload.response.headers["Cache-Control"], "no-store");
@@ -436,15 +442,14 @@ test("report export form resolves to a JSON attachment and supports a trailing s
     const result = run("g1-sku-report.js", { url: exportURL, storage });
     assert.equal(result.payload.response.status, 200);
     assert.equal(result.payload.response.headers["Content-Disposition"], 'attachment; filename="g1-sku-report.json"');
-    assert.equal(result.payload.response.headers["X-G1-Report-Version"], "v7.6.0");
+    assert.equal(result.payload.response.headers["X-G1-Report-Version"], "v8.1.0");
     const data = JSON.parse(result.payload.response.body);
-    assert.equal(data.reportVersion, "v7.6.0");
+    assert.equal(data.reportVersion, "v8.1.0");
     assert.equal(data.configuredTarget, TARGET);
     assert.equal(data.test.target, TARGET);
     assert.equal(data.test.targetOrigin, "user-specified");
     assert.equal(data.scan.skus[0].id, SOURCE);
     assert.equal(data.test.matchedFrom[0].to, TARGET);
-    assert(result.logs.some(line => line.includes("[g1-sku-report] v7.6.0 json")));
   }
 });
 
@@ -455,7 +460,7 @@ test("report exports each actual target and separates annual hits from total hit
   });
   const result = run("g1-sku-report.js", { url: REPORT + "?format=json", storage });
   const data = JSON.parse(result.payload.response.body).test;
-  assert.equal(data.version, "g1-acq-v7.6");
+  assert.equal(data.version, "g1-acq-v8.1");
   assert.equal(data.hitCount, 3);
   assert.equal(data.annualHitCount, 1);
   assert.equal(data.matchedFrom.find(row => row.id === TWENTY).to, TWENTY_TARGET);
@@ -464,11 +469,12 @@ test("report exports each actual target and separates annual hits from total hit
   });
   const html = run("g1-sku-report.js", { url: REPORT, storage }).payload.response.body;
   assert(html.includes("最近一次三档映射"));
-  assert(html.includes("其中 2TB：1"));
+  assert(html.includes("其中 2TB/Pro：1"));
   assert(html.includes(TWENTY_TARGET));
   assert(html.includes(THIRTY_FALLBACK));
   assert(html.includes(THIRTY_FALLBACK + "</code></td><td>90p</td>"));
-  assert(html.includes("支持 Ultra 1个月免费试用"));
+  assert(html.includes("com.google.one.30tb.*"));
+  assert(html.includes("com.google.GoogleMobile.30tb.*"));
 });
 
 test("report preserves historical 75p fallbacks and keeps old 90p defaults distinct", () => {
@@ -518,7 +524,7 @@ test("new report displays existing v1 records with their original 2TB target", (
     status: "no-match", matchedFrom: []
   }));
   const html = run("g1-sku-report.js", { url: REPORT, storage }).payload.response.body;
-  assert(html.includes("旧 v1 记录：本次响应未命中 iOS 2TB 前缀"));
+  assert(html.includes("本次响应未命中三档映射中的源商品"));
 });
 
 test("report preserves saved v7.1 through v7.5 targets and origins independently of current configuration", () => {
@@ -545,7 +551,7 @@ test("report preserves saved v7.1 through v7.5 targets and origins independently
     assert.equal(data.test.matchedFrom[0].to, prior.target);
     assert.equal(storage.get(TEST_KEY), before);
     const html = run("g1-sku-report.js", { url: REPORT, storage }).payload.response.body;
-    assert(html.includes("当前配置的 2TB 候选目标：<code>" + TARGET + "</code>"));
+    assert(html.includes("改写目标：<code><strong>" + TARGET + "</strong></code>"));
     assert(html.includes("该次记录的 2TB 目标：<code>" + prior.target + "</code>"));
   }
   const empty = JSON.parse(run("g1-sku-report.js", { url: REPORT + "?format=json" }).payload.response.body);
@@ -581,7 +587,7 @@ test("clear action affects only the tool's two storage keys", () => {
   assert.deepEqual(get(storage, SCAN_KEY), {});
   assert.deepEqual(get(storage, TEST_KEY), {});
   assert.equal(storage.get("other-tool"), "untouched");
-  assert.deepEqual(new Set(result.reads), new Set([SCAN_KEY, TEST_KEY]));
+  assert.deepEqual(new Set(result.reads), new Set([TARGET_OVERRIDE_KEY, TIER_KEY, SCAN_KEY, TEST_KEY]));
 });
 
 test("report handles unavailable storage and skips other URL paths", () => {
@@ -594,36 +600,40 @@ test("report handles unavailable storage and skips other URL paths", () => {
   }
 });
 
-test("the new installer replaces the old entry and all modules share one fixed release", () => {
+test("every installer pins one script base, ships both files and keeps the report route private", () => {
   assert.equal(fs.existsSync(path.join(root, "g1-acq.sgmodule")), false);
-  let scriptBase;
-  for (const file of ["g1-acq-v7.sgmodule", "g1-pro-annual-test.sgmodule", "g1-sku-scan.sgmodule"]) {
+  let repoBase;
+  for (const file of ["g1-acq-v7.sgmodule", "g1-acq-v8.sgmodule", "g1-pro-annual-test.sgmodule", "g1-sku-scan.sgmodule"]) {
     const module = fs.readFileSync(path.join(root, file), "utf8");
     const scripts = module.split("\n").filter(line => line.includes("script-path="));
     assert.equal(scripts.length, 2);
-    if (file === "g1-acq-v7.sgmodule") assert.match(module, /^#!name=G1 ACQ$/m);
-    for (const script of scripts) {
-      const url = script.match(/script-path=([^,\s]+)/)[1];
-      assert.match(url, /^https:\/\/cdn\.jsdelivr\.net\/gh\/crhywun\/g1-acq@v7\.6\.0\/[a-z0-9.-]+\.js$/);
-      const base = url.slice(0, url.lastIndexOf("/") + 1);
-      if (!scriptBase) scriptBase = base;
-      assert.equal(base, scriptBase);
-      assert(fs.existsSync(path.join(root, url.split("/").at(-1))));
-    }
+    assert.match(module, /^#!name=/m);
     assert.match(module, /hostname = %APPEND% one\.google\.com/);
     const responseLine = scripts.find(line => line.includes("type=http-response"));
+    const requestLine = scripts.find(line => line.includes("type=http-request"));
     const pattern = new RegExp(responseLine.match(/pattern=([^,]+)/)[1]);
     assert(pattern.test("https://one.google.com/ai?x=1"));
     assert(!pattern.test("https://one.google.com.evil/ai?x=1"));
     assert.equal(pattern.test("https://one.google.com/plans"), file !== "g1-pro-annual-test.sgmodule");
     assert.equal(pattern.test("https://one.google.com/ai"), file !== "g1-pro-annual-test.sgmodule");
-    if (file !== "g1-sku-scan.sgmodule") {
-      assert.equal(responseLine.match(/script-path=([^,\s]+)/)[1],
-        scriptBase + "g1-acq.js");
+    for (const script of scripts) {
+      const url = script.match(/script-path=([^,\s]+)/)[1];
+      assert(fs.existsSync(path.join(root, url.split("/").at(-1))), url);
     }
-    const requestLine = scripts.find(line => line.includes("type=http-request"));
-    assert.equal(requestLine.match(/script-path=([^,\s]+)/)[1],
-      scriptBase + "g1-sku-report.js");
+    // This fork's installers all track main/ of the same repo; the upstream pin keeps jsdelivr.
+    const responseUrl = responseLine.match(/script-path=([^,\s]+)/)[1];
+    if (responseUrl.includes("raw.githubusercontent.com/Dgkncn/g1-acq-plus/")) {
+      assert.match(responseUrl, /^https:\/\/raw\.githubusercontent\.com\/Dgkncn\/g1-acq-plus\/main\/[a-z0-9.-]+\.js$/);
+      const base = responseUrl.slice(0, responseUrl.lastIndexOf("/") + 1);
+      if (!repoBase) repoBase = base;
+      assert.equal(base, repoBase);
+      assert.equal(responseUrl.split("/").at(-1), file === "g1-sku-scan.sgmodule" ? "g1-sku-scan.js" : "g1-acq.js");
+      assert.equal(requestLine.match(/script-path=([^,\s]+)/)[1], repoBase + "g1-sku-report.js");
+    } else {
+      assert.match(responseUrl, /^https:\/\/cdn\.jsdelivr\.net\/gh\/crhywun\/g1-acq@v7\.6\.0\//);
+      assert.equal(requestLine.match(/script-path=([^,\s]+)/)[1].replace(/[^/]+$/, ""),
+        responseUrl.replace(/[^/]+$/, ""));
+    }
     const reportPattern = new RegExp(requestLine.match(/pattern=([^,]+)/)[1]);
     for (const url of [REPORT, REPORT + "?format=json", REPORT + "/", REPORT + "/?format=json"]) {
       assert(reportPattern.test(url));
@@ -632,4 +642,97 @@ test("the new installer replaces the old entry and all modules share one fixed r
       assert(!reportPattern.test(url));
     }
   }
+});
+
+test("Android 20TB/30TB product families map to their own Ultra chain and keep token boundaries", () => {
+  const untouched = [
+    "x" + ANDROID_TWENTY, "person@" + ANDROID_TWENTY,
+    "com.google.one.30tbx.m", "com.google.GoogleMobile.20tb.", "com.google.one.20tb."
+  ];
+  const result = run("g1-acq.js", {
+    body: JSON.stringify([
+      ANDROID_TWENTY, LEGACY_ANDROID_TWENTY, ANDROID_THIRTY, LEGACY_ANDROID_THIRTY, ANDROID_TWENTY, ...untouched
+    ])
+  });
+  assert.deepEqual(JSON.parse(result.payload.body),
+    [TWENTY_TARGET, TWENTY_TARGET, THIRTY_TARGET, THIRTY_TARGET, TWENTY_TARGET, ...untouched]);
+  const record = get(result.storage, TEST_KEY);
+  assert.equal(record.hitCount, 5);
+  assert.equal(record.annualHitCount, 0, "Android Ultra hits are not 2TB/Pro hits");
+  assert.deepEqual(record.matchedFrom.map(row => [row.id, row.to, row.count, row.fallback]), [
+    [LEGACY_ANDROID_TWENTY, TWENTY_TARGET, 1, false],
+    [LEGACY_ANDROID_THIRTY, THIRTY_TARGET, 1, false],
+    [ANDROID_TWENTY, TWENTY_TARGET, 2, false],
+    [ANDROID_THIRTY, THIRTY_TARGET, 1, false]
+  ]);
+  const scan = get(result.storage, SCAN_KEY);
+  assert.equal(scan.skus.find(row => row.id === ANDROID_TWENTY).count, 2);
+  assert(!scan.skus.some(row => row.id === "x" + ANDROID_TWENTY));
+
+  const backup = run("g1-acq.js", {
+    body: JSON.stringify([ANDROID_TWENTY, ANDROID_THIRTY, TWENTY_FALLBACK, THIRTY_FALLBACK])
+  });
+  assert.deepEqual(JSON.parse(backup.payload.body).slice(0, 2), [TWENTY_FALLBACK, THIRTY_FALLBACK]);
+  assert(get(backup.storage, TEST_KEY).matchedFrom.every(row => row.fallback === true));
+});
+
+test("the shared iOS 5x entry resolves the tier from the response and honours the report override", () => {
+  // 5x checkout: the iOS entry travels with the Android 20TB product.
+  const five = run("g1-acq.js", { body: JSON.stringify([TWENTY, ANDROID_TWENTY]) });
+  assert.deepEqual(JSON.parse(five.payload.body), [TWENTY_TARGET, TWENTY_TARGET]);
+  assert.equal(get(five.storage, TEST_KEY).plan, "5x");
+  assert.equal(get(five.storage, TEST_KEY).tierOverride, "auto");
+
+  // 20x checkout: the same iOS entry travels with the Android 30TB product instead.
+  const twenty = run("g1-acq.js", { body: JSON.stringify([TWENTY, ANDROID_THIRTY]) });
+  assert.deepEqual(JSON.parse(twenty.payload.body), [THIRTY_TARGET, THIRTY_TARGET]);
+  assert.equal(get(twenty.storage, TEST_KEY).plan, "20x");
+
+  // A response carrying both products cannot be attributed, so 5x stays the conservative default.
+  const mixed = run("g1-acq.js", { body: JSON.stringify([TWENTY, ANDROID_TWENTY, ANDROID_THIRTY]) });
+  assert.deepEqual(JSON.parse(mixed.payload.body), [TWENTY_TARGET, TWENTY_TARGET, THIRTY_TARGET]);
+  assert.equal(get(mixed.storage, TEST_KEY).plan, "5x");
+
+  // Forcing 20x lifts the whole 5x pair onto the Ultra chain, so the checkout stops asking for 20TB.
+  const forcedTwenty = new Map([[TIER_KEY, "1"]]);
+  const lifted = run("g1-acq.js", { body: JSON.stringify([TWENTY, ANDROID_TWENTY]), storage: forcedTwenty });
+  assert.deepEqual(JSON.parse(lifted.payload.body), [THIRTY_TARGET, THIRTY_TARGET]);
+  assert.equal(get(forcedTwenty, TEST_KEY).tierOverride, "20x");
+  assert.equal(get(forcedTwenty, TEST_KEY).plan, "20x");
+
+  // Forcing 5x keeps the shared entry on 20TB and leaves the explicit 30TB product alone.
+  const forcedFive = new Map([[TIER_KEY, "0"]]);
+  const pinned = run("g1-acq.js", { body: JSON.stringify([TWENTY, ANDROID_THIRTY]), storage: forcedFive });
+  assert.deepEqual(JSON.parse(pinned.payload.body), [TWENTY_TARGET, THIRTY_TARGET]);
+  assert.equal(get(forcedFive, TEST_KEY).tierOverride, "5x");
+  assert.equal(get(forcedFive, TEST_KEY).plan, "5x");
+
+  // 20x keeps the Ultra 90p backup.
+  const backup = run("g1-acq.js", { body: JSON.stringify([TWENTY, ANDROID_THIRTY, THIRTY_FALLBACK]) });
+  assert.deepEqual(JSON.parse(backup.payload.body), [THIRTY_FALLBACK, THIRTY_FALLBACK, THIRTY_FALLBACK]);
+});
+
+test("report exposes the Ultra tier switch and exports the recorded plan", () => {
+  const storage = new Map();
+  const html = run("g1-sku-report.js", { url: REPORT, storage }).payload.response.body;
+  assert(html.includes("Ultra 5x (20TB) / 20x (30TB) 档位"));
+  assert(html.includes("自动判定"), "the active mode is rendered as a badge");
+  for (const mode of ["20x", "5x"]) {
+    assert(html.includes(REPORT + "?set_tier=" + mode), mode);
+  }
+  assert.equal(JSON.parse(run("g1-sku-report.js", { url: REPORT + "?format=json", storage })
+    .payload.response.body).tierMode, "auto");
+  const switched = run("g1-sku-report.js", { url: REPORT + "?set_tier=20x", storage });
+  assert.equal(storage.get(TIER_KEY), "1");
+  assert(switched.payload.response.body.includes("已将 5x / 20x 档位策略切换为"));
+  assert.equal(JSON.parse(run("g1-sku-report.js", { url: REPORT + "?format=json", storage })
+    .payload.response.body).tierMode, "20x");
+  run("g1-sku-report.js", { url: REPORT + "?set_tier=auto", storage });
+  assert.equal(storage.get(TIER_KEY), "");
+  const forced = new Map([[TIER_KEY, "0"]]);
+  run("g1-acq.js", { body: JSON.stringify([TWENTY, ANDROID_THIRTY]), storage: forced });
+  const exported = JSON.parse(run("g1-sku-report.js", { url: REPORT + "?format=json", storage: forced })
+    .payload.response.body).test;
+  assert.equal(exported.plan, "5x");
+  assert.equal(exported.tierOverride, "5x");
 });

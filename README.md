@@ -1,13 +1,14 @@
-# G1 ACQ Plus (`v8.0.0`) — Google One (iOS / Android) 隐藏免费试用与折扣 SKU 模块
+# G1 ACQ Plus (`v8.1.0`) — Google One (iOS / Android) 隐藏免费试用与折扣 SKU 模块
 
 > **开源出处与致谢（Attribution & Credits）**
 > - 本项目基于开源项目 [**`crhywun/g1-acq`**](https://github.com/crhywun/g1-acq)（作者：[@crhywun](https://github.com/crhywun)）扩展构建，保留其核心 Shadowrocket `one.google.com` 响应改写、被动 SKU 采集与本机诊断报告架构。
 > - 感谢 [@cehomecambodia-lang](https://github.com/cehomecambodia-lang) 在上游 [PR #3](https://github.com/crhywun/g1-acq/pull/3) 中贡献的 Ultra 20TB / 30TB 1 个月免费试用（`g1.20tb.1month_eft.acq` / `g1.ai.ultra.1month_eft.acq`）与 3 个月 1 折（90p）回退方案。
-> - **本分支（`v8.0.0`）新增特性**：通过 `BillingClient` 对 15,000+ 个候选命名组合进行全量爆破扫描，首次挖掘并集成了 **Google AI Pro (5 TB) 18 个月 / 15 个月 / 12 个月 / 学生 12 个月 \$0 免费试用**、**Google AI Plus (2 TB / 400 GB) 12 个月 \$0 免费试用**、**100 GB / 200 GB 12 个月 / 9 个月 \$0 免费试用** 等 45 个免费试用档与 80+ 个隐藏折扣档，并在 Safari 本地报告页（`https://one.google.com/g1-sku-report`）中新增了**免改代码的「一键切换目标 SKU 控制台」**。
+> - **`v8.1.0` 新增**：接入 Android / Play Billing 的 Ultra 商品号命名空间 **`com.google.one.20tb.*` / `com.google.one.30tb.*`** 与旧版 **`com.google.GoogleMobile.*`**，并按 5x / 20x 的共用入口（`g1.ios.20tb.m.v2` + 同响应里的 Android 商品号）判档改写。
+> - **`v8.0.0` 新增特性**：通过 `BillingClient` 对 15,000+ 个候选命名组合进行全量爆破扫描，首次挖掘并集成了 **Google AI Pro (5 TB) 18 个月 / 15 个月 / 12 个月 / 学生 12 个月 \$0 免费试用**、**Google AI Plus (2 TB / 400 GB) 12 个月 \$0 免费试用**、**100 GB / 200 GB 12 个月 / 9 个月 \$0 免费试用** 等 45 个免费试用档与 80+ 个隐藏折扣档，并在 Safari 本地报告页（`https://one.google.com/g1-sku-report`）中新增了**免改代码的「一键切换目标 SKU 控制台」**。
 
 ---
 
-## 一、核心升级亮点（`v8.0.0` vs 原版 `v7.6.0`）
+## 一、核心升级亮点（`v8.1.0` / `v8.0.0` vs 原版 `v7.6.0`）
 
 1. **新增 Pro 5TB 单次直开 18 个月 / 15 个月 / 12 个月 \$0 免费试用 SKU**：
    - 原版默认将 `g1.ios.2tb.*` 改写为付费的 `g1.2tb.ai.12months_ip_90p`（\$1.99/月 × 12个月）。
@@ -17,7 +18,12 @@
 3. **保留 Ultra 20TB / 30TB 1 个月免费试用 + 3 个月 1 折（90p）智能回退**：
    - `g1.ios.20tb.m.v2` → 默认 `g1.20tb.1month_eft.acq`（1 个月免费），自动回退 `g1.20tb.3months_ip_90p.acq`（前 3 个月 \$9.99/月）。
    - `g1.ios.30tb.ai.pro.m` → 默认 `g1.ai.ultra.1month_eft.acq`（1 个月免费），自动回退 `g1.ai.ultra.3months_ip_90p.acq`（前 3 个月 \$19.99/月）。
-4. **附带全量实测 SKU 目录（[sku-catalog.json](sku-catalog.json)）**：
+4. **`v8.1.0`：Android / Play Billing Ultra 商品号接入 + 5x / 20x 档位判定**：
+   - **5x（20TB）**：`g1.ios.20tb.m.v2` + `com.google.one.20tb.m`（同族 `com.google.GoogleMobile.20tb.*`）→ `g1.20tb.1month_eft.acq`，只提供 1 折档时自动回退 `g1.20tb.3months_ip_90p.acq`。
+   - **20x（30TB）**：**同一个** iOS 入口 `g1.ios.20tb.m.v2` + `com.google.one.30tb.m`（同族 `com.google.GoogleMobile.30tb.*`）→ `g1.ai.ultra.1month_eft.acq`，回退 `g1.ai.ultra.3months_ip_90p.acq`。
+   - 因为 **20x 必须先点 5x 订阅才会下发**，共用的 iOS 入口按同一次响应里的商品号判档：出现 30TB 的 Android 商品号且没有 20TB 的 Android 商品号 → 按 **20x** 改写，其余按 **5x**；两组同时出现时保守按 5x。可在报告页用 `?set_tier=20x` / `?set_tier=5x` / `?set_tier=auto` 手动锁定（强制 20x 会把整组 5x 商品号一并抬到 30TB 链）。
+   - 识别边界与 `g1.*` 一致：`xcom.google.one.20tb.m`、`person@com.google.one.30tb.m`、`com.google.one.30tbx.m` 这类前后粘连的字符串不会被误改写。
+5. **附带全量实测 SKU 目录（[sku-catalog.json](sku-catalog.json)）**：
    - 收录全量扫描命中的 130+ 个 Google One 有效隐藏 SKU 与完整定价阶段（Pricing Phases）明细。
 
 ---
@@ -37,6 +43,7 @@ https://raw.githubusercontent.com/Dgkncn/g1-acq-plus/main/g1-acq-v8.sgmodule
 3. 打开 **Safari** 访问本机控制台：[https://one.google.com/g1-sku-report](https://one.google.com/g1-sku-report)
    - 页面顶部显示 **`本机脚本已接管 · v8.0.0`** 即表示模块生效。
    - 在 **「一键切换 2TB / Pro 5TB 隐藏目标 SKU」** 面板中选择你想要测试的目标 SKU（默认为 `g1.2tb.ai.18months_eft`）。
+   - 在 **「Ultra 5x (20TB) / 20x (30TB) 档位」** 面板确认档位策略：默认 `自动判定`；要强行走 30TB 就点 **强制 20x (30TB)**（等价于打开 `?set_tier=20x`），要稳定拿 20TB 就点 **强制 5x (20TB)**。
 4. 打开 iOS **Google App（彩色 G 图标）→ 点击右上角头像 → Google One 管理**，进入 **2TB / Pro** 或 **20TB / 30TB Ultra** 方案页，拉起 App Store 收银台核对显示的价格与免费试用周期。
 
 ---
@@ -74,6 +81,9 @@ https://raw.githubusercontent.com/Dgkncn/g1-acq-plus/main/g1-acq-v8.sgmodule
 | **`g1.ai.ultra.1month_eft.acq`** | Ultra 30TB (20x) | **1 个月 \$0 免费试用** | \$199.99/月 |
 | **`g1.ai.ultra.3months_ip_90p.acq`** | Ultra 30TB (20x) | **前 3 个月 1 折 \$19.99/月** | \$199.99/月 |
 | **`g1.ai.ultra.3months_ip_75p.acq`** | Ultra 30TB (20x) | **前 3 个月 2.5 折 \$49.99/月** | \$199.99/月 |
+| **`com.google.one.20tb.m`** | Ultra 20TB (5x) · Android | 改写为 `g1.20tb.1month_eft.acq`（回退 `g1.20tb.3months_ip_90p.acq`） | \$99.99/月 |
+| **`com.google.one.30tb.m`** | Ultra 30TB (20x) · Android | 改写为 `g1.ai.ultra.1month_eft.acq`（回退 `g1.ai.ultra.3months_ip_90p.acq`） | \$199.99/月 |
+| **`com.google.GoogleMobile.30tb.m`** | Ultra 30TB (20x) · Android 旧命名空间 | 改写为 `g1.ai.ultra.1month_eft.acq`（回退 `g1.ai.ultra.3months_ip_90p.acq`） | \$199.99/月 |
 
 ### 3. Google AI Plus (2 TB / 400 GB) & 基础存储 (100 GB / 200 GB / 30 GB)
 
