@@ -33,9 +33,9 @@
 在 Shadowrocket「模块（Modules）」中点击右上角添加以下地址：
 
 ```text
-https://raw.githubusercontent.com/Dgkncn/g1-acq-plus/main/g1-acq-v8.sgmodule
+https://raw.githubusercontent.com/shenxianmq/g1-acq-plus/main/g1-acq-v8.sgmodule
 ```
-*(兼容旧文件名地址：`https://raw.githubusercontent.com/Dgkncn/g1-acq-plus/main/g1-acq-v7.sgmodule`)*
+*(兼容旧文件名地址：`https://raw.githubusercontent.com/shenxianmq/g1-acq-plus/main/g1-acq-v7.sgmodule`)*
 
 ### 安装与使用步骤
 1. 在小火箭「模块」中添加并勾选启用上方模块。

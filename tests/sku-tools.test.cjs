@@ -620,20 +620,15 @@ test("every installer pins one script base, ships both files and keeps the repor
       const url = script.match(/script-path=([^,\s]+)/)[1];
       assert(fs.existsSync(path.join(root, url.split("/").at(-1))), url);
     }
-    // This fork's installers all track main/ of the same repo; the upstream pin keeps jsdelivr.
+    // Every installer must track this fork's main branch, otherwise the phone keeps old scripts.
     const responseUrl = responseLine.match(/script-path=([^,\s]+)/)[1];
-    if (responseUrl.includes("raw.githubusercontent.com/Dgkncn/g1-acq-plus/")) {
-      assert.match(responseUrl, /^https:\/\/raw\.githubusercontent\.com\/Dgkncn\/g1-acq-plus\/main\/[a-z0-9.-]+\.js$/);
-      const base = responseUrl.slice(0, responseUrl.lastIndexOf("/") + 1);
-      if (!repoBase) repoBase = base;
-      assert.equal(base, repoBase);
-      assert.equal(responseUrl.split("/").at(-1), file === "g1-sku-scan.sgmodule" ? "g1-sku-scan.js" : "g1-acq.js");
-      assert.equal(requestLine.match(/script-path=([^,\s]+)/)[1], repoBase + "g1-sku-report.js");
-    } else {
-      assert.match(responseUrl, /^https:\/\/cdn\.jsdelivr\.net\/gh\/crhywun\/g1-acq@v7\.6\.0\//);
-      assert.equal(requestLine.match(/script-path=([^,\s]+)/)[1].replace(/[^/]+$/, ""),
-        responseUrl.replace(/[^/]+$/, ""));
-    }
+    assert.match(responseUrl,
+      /^https:\/\/raw\.githubusercontent\.com\/shenxianmq\/g1-acq-plus\/main\/[a-z0-9.-]+\.js$/);
+    const base = responseUrl.slice(0, responseUrl.lastIndexOf("/") + 1);
+    if (!repoBase) repoBase = base;
+    assert.equal(base, repoBase);
+    assert.equal(responseUrl.split("/").at(-1), file === "g1-sku-scan.sgmodule" ? "g1-sku-scan.js" : "g1-acq.js");
+    assert.equal(requestLine.match(/script-path=([^,\s]+)/)[1], repoBase + "g1-sku-report.js");
     const reportPattern = new RegExp(requestLine.match(/pattern=([^,]+)/)[1]);
     for (const url of [REPORT, REPORT + "?format=json", REPORT + "/", REPORT + "/?format=json"]) {
       assert(reportPattern.test(url));
